@@ -14,7 +14,7 @@ async function refreshCredits(){
   if(!client){$("creditMeter").textContent="30 daily credits";return}
   const {data,error}=await client.auth.getSession();
   const session=data?.session;
-  if(error||!session){$("creditMeter").textContent="Sign in for 30 daily credits";return}
+  if(error||!session){$("creditMeter").textContent="sign in for 30 daily credits";return}
   try{
     const response=await fetch(AI_ENDPOINT,{method:"GET",headers:{"apikey":"sb_publishable_Lb2iv7AJ1bABxADToJ9g4Q_S6CczSYN","Authorization":"Bearer "+session.access_token}});
     const usage=await response.json().catch(()=>({}));
@@ -25,7 +25,7 @@ async function refreshCredits(){
 async function syncAiAccount(){
   const client=window.rangersSupabase;
   const button=$("aiLogin");
-  if(!client){button.textContent="Loading account…";return}
+  if(!client){button.textContent="loading account…";return}
   const {data}=await client.auth.getSession();
   const user=data?.session?.user;
   if(user){
@@ -33,7 +33,7 @@ async function syncAiAccount(){
     button.title="Signed in to your Rangers account";
     button.classList.remove("primary");
     $("accountArea").querySelector(".signout")?.remove();
-    const out=document.createElement("button");out.type="button";out.className="account-chip signout";out.textContent="Sign out";
+    const out=document.createElement("button");out.type="button";out.className="account-chip signout";out.textContent="sign out";
     out.addEventListener("click",async()=>{await client.auth.signOut();});
     $("accountArea").append(out);
   }else{
