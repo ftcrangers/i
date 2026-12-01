@@ -107,10 +107,11 @@ $("hanSupportForm").addEventListener("submit",async e=>{
   finally{button.disabled=false}
 });
 
-function renderModelSelect(){
-  $("modelSelect").innerHTML=MODELS.map(m=>'<option value="'+m.id+'" '+(m.id===state.model?'selected':'')+'>'+m.name+'</option>').join("");
-  $("modelSelect").title=active().name;
-}
+function closeModelMenu(){$("modelMenu").hidden=true;$("modelSelect").setAttribute("aria-expanded","false")}
+function renderModelSelect(){const selected=active();$("modelSelectName").textContent=selected.name;$("modelSelect").setAttribute("aria-label","Selected model: "+selected.name+". Choose Han model.");$("modelMenu").innerHTML='<div class="model-menu-label">Choose a model</div>'+MODELS.map(m=>'<button type="button" class="model-option" role="option" data-model="'+esc(m.id)+'" aria-selected="'+(m.id===state.model)+'"><span>'+esc(m.name)+'</span><span class="model-option-check">'+(m.id===state.model?'✓':'')+'</span></button>').join("");$("modelMenu").querySelectorAll("[data-model]").forEach(button=>button.addEventListener("click",()=>{closeModelMenu();switchModel(button.dataset.model)}))}
+$("modelSelect").addEventListener("click",()=>{const opening=$("modelMenu").hidden;$("modelMenu").hidden=!opening;$("modelSelect").setAttribute("aria-expanded",String(opening))});
+document.addEventListener("click",event=>{if(!$("modelPicker").contains(event.target))closeModelMenu()});
+document.addEventListener("keydown",event=>{if(event.key==="Escape")closeModelMenu()});
 function switchModel(id){state.model=MODELS.some(m=>m.id===id)?id:"zero";const m=active();$("prompt").placeholder=m.placeholder;renderModelSelect();renderWelcome();renderMessages();if(state.activeChatId)persistCurrent()}
 function renderWelcome(){
   const m=active();
@@ -151,17 +152,12 @@ function renderHistory(){
   list.querySelectorAll("[data-chat]").forEach(b=>b.addEventListener("click",()=>openChat(b.dataset.chat)));
   list.querySelectorAll("[data-delete-chat]").forEach(b=>b.addEventListener("click",()=>deleteChat(b.dataset.deleteChat)));
 }
-function deleteChat(id){
-  const chat=state.history.find(item=>item.id===id);
-  if(!chat)return;
-  if(!window.confirm('Delete "'+(chat.title||"New chat")+'" from your chat history? This cannot be undone.'))return;
-  state.history=state.history.filter(item=>item.id!==id);
-  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state.history))}catch{}
-  if(state.activeChatId===id){
-    state.activeChatId=null;state.messages=[];state.busy=false;showStatus("");renderWelcome();renderMessages();
-  }
-  renderHistory();
-}
+let pendingDeleteChatId=null;
+function deleteChat(id){const chat=state.history.find(item=>item.id===id);if(!chat)return;pendingDeleteChatId=id;$("deleteChatDescription").textContent='Delete "'+(chat.title||"New chat")+'" from your chat history? This cannot be undone.';$("deleteChatModal").classList.add("open");$("cancelDeleteChat").focus()}
+function confirmDeleteChat(){if(!pendingDeleteChatId)return;const id=pendingDeleteChatId;pendingDeleteChatId=null;$("deleteChatModal").classList.remove("open");state.history=state.history.filter(item=>item.id!==id);try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state.history))}catch{}if(state.activeChatId===id){state.activeChatId=null;state.messages=[];state.busy=false;showStatus("");renderWelcome();renderMessages()}renderHistory()}
+$("cancelDeleteChat").addEventListener("click",()=>{$("deleteChatModal").classList.remove("open");pendingDeleteChatId=null});
+$("confirmDeleteChat").addEventListener("click",confirmDeleteChat);
+$("deleteChatModal").addEventListener("click",event=>{if(event.target===$("deleteChatModal")){$("deleteChatModal").classList.remove("open");pendingDeleteChatId=null}});
 function openChat(id){
   const h=state.history.find(item=>item.id===id);if(!h)return;
   state.activeChatId=h.id;state.model="zero";state.messages=Array.isArray(h.messages)?h.messages.slice():[];
