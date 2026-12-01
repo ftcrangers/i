@@ -11,17 +11,16 @@ function showStatus(message){$("status").textContent=message;$("status").hidden=
 const AI_ENDPOINT="https://hnhbavlgqbkxbvqdrlgh.supabase.co/functions/v1/rangers-ai";
 async function refreshCredits(){
   const client=window.rangersSupabase;
-  if(!client){$("creditMeter").textContent="30 messages / 24h";return}
-  const {data,error}=await client.auth.getSession();
-  const session=data?.session;
-  if(error||!session){$("creditMeter").textContent="Sign in · 30 messages / 24h";return}
+  let session=null;
+  if(client){const {data,error}=await client.auth.getSession();if(error){$("creditMeter").textContent="Usage unavailable";return}session=data?.session||null}
   try{
-    const response=await fetch(AI_ENDPOINT,{method:"GET",headers:{"apikey":"sb_publishable_Lb2iv7AJ1bABxADToJ9g4Q_S6CczSYN","Authorization":"Bearer "+session.access_token}});
+    const headers={"apikey":"sb_publishable_Lb2iv7AJ1bABxADToJ9g4Q_S6CczSYN"};
+    if(session?.access_token)headers.Authorization="Bearer "+session.access_token;
+    const response=await fetch(AI_ENDPOINT,{method:"GET",headers});
     const usage=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(usage.error||"Usage unavailable");
-    $("creditMeter").textContent=usage.unlimited?"Unlimited":usage.remaining+" / "+usage.limit+" messages";
-    $("hanUpgrade").textContent=usage.plan==="free"?"Upgrade plan":"Plan: "+usage.plan.toUpperCase();
-    $("hanUpgrade").title=usage.lifetime?"Beta plan · free for life":"View Han plans";
+    $("creditMeter").textContent=usage.guest?("Guest · "+usage.remaining+"/30 credits · shared "+usage.sharedRemaining+"/500"):usage.unlimited?"Unlimited":usage.remaining+" / "+usage.limit+" messages";
+    if(!usage.guest){$("hanUpgrade").textContent=usage.plan==="free"?"Upgrade plan":"Plan: "+usage.plan.toUpperCase();$("hanUpgrade").title=usage.lifetime?"Beta plan · free for life":"View Han plans";}
   }catch{$("creditMeter").textContent="Usage unavailable"}
 }
 async function syncAiAccount(){
@@ -174,14 +173,11 @@ async function sendMessage(text){
   const typing=document.createElement("div");typing.className="typing";typing.textContent=active().name+" is thinking…";$("messages").append(typing);$("chatScroll").scrollTop=$("chatScroll").scrollHeight;
   try{
     const client=window.rangersSupabase;
-    if(!client)throw new Error("Sign-in is still loading. Refresh and try again.");
-    const {data,error}=await client.auth.getSession();
-    if(error||!data.session)throw new Error("Sign in before using Han. Select Log in in the top bar.");
-    const response=await fetch(AI_ENDPOINT,{
-      method:"POST",
-      headers:{"Content-Type":"application/json","apikey":"sb_publishable_Lb2iv7AJ1bABxADToJ9g4Q_S6CczSYN","Authorization":"Bearer "+data.session.access_token},
-      body:JSON.stringify({model:state.model,messages:state.messages.slice(-16)})
-    });
+    let session=null;
+    if(client){const {data,error}=await client.auth.getSession();if(error)throw error;session=data?.session||null}
+    const headers={"Content-Type":"application/json","apikey":"sb_publishable_Lb2iv7AJ1bABxADToJ9g4Q_S6CczSYN"};
+    if(session?.access_token)headers.Authorization="Bearer "+session.access_token;
+    const response=await fetch(AI_ENDPOINT,{method:"POST",headers,body:JSON.stringify({model:state.model,messages:state.messages.slice(-16)})});
     const result=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(result.error||"Han request failed ("+response.status+").");
     await refreshCredits();
