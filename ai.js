@@ -20,7 +20,7 @@ async function refreshCredits(){
     const usage=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(usage.error||"Usage unavailable");
     $("creditMeter").textContent=usage.unlimited?"Unlimited":usage.remaining+" / "+usage.limit+" messages";
-    $("hanUpgrade").textContent=usage.plan==="free"?"Upgrade":"Plan: "+usage.plan.toUpperCase();
+    $("hanUpgrade").textContent=usage.plan==="free"?"Upgrade plan":"Plan: "+usage.plan.toUpperCase();
     $("hanUpgrade").title=usage.lifetime?"Beta plan · free for life":"View Han plans";
   }catch{$("creditMeter").textContent="Usage unavailable"}
 }
@@ -43,7 +43,7 @@ async function syncAiAccount(){
     $("accountArea").append(out);
   }else{
     button.textContent="Log in";button.title="Use your existing Rangers account";button.classList.add("primary");
-    $("hanUpgrade").hidden=true;$("hanSupport").hidden=true;$("hanAdminLink").hidden=true;
+    $("hanUpgrade").hidden=false;$("hanUpgrade").textContent="Explore plans";$("hanSupport").hidden=true;$("hanAdminLink").hidden=true;
     $("accountArea").querySelector(".signout")?.remove();
   }
   await refreshCredits();
@@ -115,9 +115,10 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape")closeModelMe
 function switchModel(id){state.model=MODELS.some(m=>m.id===id)?id:"zero";const m=active();$("prompt").placeholder=m.placeholder;renderModelSelect();renderWelcome();renderMessages();if(state.activeChatId)persistCurrent()}
 function renderWelcome(){
   const m=active();
-  $("welcome").innerHTML='<div class="welcome-mark">H</div><h1>What are we working on?</h1><p>'+esc(m.description)+'</p><div class="suggestions" id="suggestions">'+m.suggestions.map(s=>'<button class="suggestion" type="button">'+esc(s)+'</button>').join("")+'</div>';
+  $("welcome").innerHTML='<div class="welcome-mark"><img src="./assets/han-emblem.svg" alt="" aria-hidden="true"></div><h1>Meet Han zero 1.7</h1><p>'+esc(m.description)+'</p><div class="suggestions" id="suggestions">'+m.suggestions.map(s=>'<button class="suggestion" type="button">'+esc(s)+'</button>').join("")+'</div><section class="han-upgrade-promo" aria-label="Han free beta upgrade"><div class="han-upgrade-promo-copy"><span class="han-upgrade-kicker">Han beta · Free upgrade applications</span><strong>Need more room to work with Han?</strong><p>Apply for Pro (50 messages/day) or Max (150 messages/day). Approved beta applications are free for life. No payment required.</p></div><button id="welcomeUpgrade" type="button">Explore upgrades →</button></section>';
   $("welcome").hidden=state.messages.length>0;
   $("welcome").querySelectorAll(".suggestion").forEach(b=>b.addEventListener("click",()=>{$("prompt").value=b.textContent;$("prompt").focus()}));
+  $("welcomeUpgrade").addEventListener("click",()=>$("hanUpgrade").click());
 }
 function formatText(text){
   const source=String(text??"");
