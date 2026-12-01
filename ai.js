@@ -58,7 +58,7 @@ window.addEventListener("load",()=>setTimeout(syncAiAccount,0));
 
 
 // Han plan applications and private support conversation.
-const closeHanModals=()=>document.querySelectorAll(".han-modal").forEach(m=>m.classList.remove("open"));
+const closeHanModals=()=>document.querySelectorAll(".han-modal").forEach(m=>m.classList.remove("open"));\nconst settingsModal=$("hanSettingsModal");\n$("hanAccountSettings").addEventListener("click",async()=>{\n  const client=window.rangersSupabase;\n  const {data}=await client?.auth.getSession();\n  const user=data?.session?.user;\n  $("hanSettingsAccount").textContent=user?(user.user_metadata?.display_name||user.email||"Signed-in account"):"You are not signed in. Sign in to access your account and submit a plan application.";\n  settingsModal.classList.add("open");\n});\n$("hanSettingsUpgrade").addEventListener("click",async()=>{\n  const client=window.rangersSupabase;\n  const {data}=await client?.auth.getSession();\n  settingsModal.classList.remove("open");\n  if(!data?.session){showStatus("Sign in to view and apply for Han plans.");$("aiLogin").click();return}\n  $("hanUpgrade").click();\n});\n$("hanSettingsSignIn").addEventListener("click",()=>{$("aiLogin").click()});
 document.querySelectorAll("[data-close-han]").forEach(b=>b.addEventListener("click",closeHanModals));
 document.querySelectorAll(".han-modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("open")}));
 $("hanUpgrade").addEventListener("click",async()=>{
