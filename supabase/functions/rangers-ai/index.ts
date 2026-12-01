@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
   }
   let guestIpHash = "";
   if (isGuest) {
-    const rawIp = req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    const rawIp = req.headers.get("cf-connecting-ip");
     const pepper = Deno.env.get("HAN_GUEST_IP_PEPPER");
     if (!rawIp || !pepper) return json({ error: "Guest access is temporarily unavailable. Please sign in or try again later." }, 503);
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pepper + ":" + rawIp));
@@ -129,7 +129,7 @@ Deno.serve(async (req) => {
   const providerMessages = [{ role: "system", content: HAN_SYSTEM }, ...messages];
   try {
     const key = Deno.env.get("OPENROUTER_API_KEY");
-    if (!key) return json({ error: "Han is not configured yet. Add OPENROUTER_API_KEY to Supabase Function Secrets." }, 503);
+    if (!key) throw new Error("Han is not configured yet. Add OPENROUTER_API_KEY to Supabase Function Secrets.");
     const reply = await callOpenAICompatible(
       "https://openrouter.ai/api/v1/chat/completions",
       key,
@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
       providerMessages,
       { "HTTP-Referer": allowedOrigin, "X-Title": "Han - Made by Itkan Rangers" }
     );
-    if (!reply.trim()) return json({ error: "Han returned an empty response. Please retry." }, 502);
+    if (!reply.trim()) throw new Error("Han returned an empty response. Please retry.");
     return json({ reply, model: "Han zero 1.7", provider: "OpenRouter", guest: isGuest });
   } catch (error) {
     if (guestReservation) await service.rpc("han_guest_release_credit",{p_reservation_id:guestReservation});
