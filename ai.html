@@ -7,6 +7,7 @@
 <meta name="description" content="Rangers AI Studio — robotics, programming, ideas, strategy, and CAD help for Itkan Rangers.">
 <title>Rangers AI Studio | Itkan Rangers</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="./supabase-ui.css?v=20261130-ai-login">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#090909;--side:#111111;--panel:#171717;--panel2:#202020;--line:#292929;--text:#f4f4f4;--muted:#a1a1a1;--green:#55a878;--green2:#1e4932;--white:#fff}
@@ -22,6 +23,12 @@
 .composer-area{flex:none;padding:12px 22px 17px;background:linear-gradient(180deg,#09090900,#090909 20%)}.status{width:min(850px,100%);margin:0 auto 10px;color:#f2c28e;background:#291d12;border:1px solid #5b3e20;padding:10px 13px;border-radius:10px;font-size:.79rem}.status[hidden]{display:none}.composer{width:min(850px,100%);margin:0 auto;border:1px solid #414141;border-radius:25px;background:#1c1c1c;padding:10px 11px 10px 16px;display:flex;align-items:flex-end;gap:10px;box-shadow:0 7px 28px #0008}.composer:focus-within{border-color:#666}.composer textarea{border:0;outline:0;resize:none;flex:1;min-width:0;min-height:43px;max-height:170px;padding:10px 2px;background:transparent;color:#f5f5f5;line-height:1.5}.composer textarea::placeholder{color:#929292}.composer-tools{display:flex;align-items:center;gap:8px;flex:none}.model-select{max-width:145px;border:1px solid #444;border-radius:18px;background:#292929;color:#e8e8e8;padding:9px 28px 9px 12px;font-size:.75rem;font-weight:700;outline:none}.model-select:focus{border-color:#78ad89}.send{width:40px;height:40px;border:0;border-radius:50%;background:#f1f1f1;color:#111;font-size:1.1rem;font-weight:900;display:grid;place-items:center}.send:hover{background:#d8eadf}.send:disabled{opacity:.45;cursor:not-allowed}.composer-hint{text-align:center;color:#777;font-size:.67rem;margin:10px auto 0;width:min(850px,100%)}
 @media(max-width:760px){.app{grid-template-columns:1fr}.sidebar{position:absolute;z-index:20;inset:0 auto 0 0;width:min(290px,85vw);transform:translateX(-105%);transition:transform .2s ease;box-shadow:15px 0 40px #0008}.sidebar.open{transform:translateX(0)}.mobile-menu{display:block}.topbar{padding:0 13px;gap:10px;flex-wrap:wrap}.top-title{flex:1}.account-area{order:3;width:100%;margin:0 0 8px;justify-content:flex-end}.topbar{height:auto;min-height:58px;padding-top:8px}.account-chip{padding:6px 10px}.credit-meter{font-size:.65rem}.top-links{gap:10px}.top-links a:not(.current){display:none}.chat-scroll{padding:20px 14px 12px}.composer-area{padding:10px 12px 13px}.suggestions{grid-template-columns:1fr}.welcome{padding:35px 4px}.model-select{max-width:118px;padding-left:9px}.composer{border-radius:20px;padding:8px 9px 8px 13px}}
 @media(max-width:390px){.top-links{display:none}.model-select{max-width:105px;font-size:.69rem}.composer{gap:6px}.composer-tools{gap:5px}}
+/* The shared account launcher is hidden here; the AI header has its own login button. */
+#rangersCloudDock{display:none!important}
+#rangersCloudModal{font-family:"DM Sans",sans-serif}
+#rangersCloudModal .rg-content{color:#eaffef}
+#rangersCloudModal .rg-title{color:#f2fff5}
+
 </style>
 </head>
 <body>
