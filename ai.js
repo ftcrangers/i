@@ -64,7 +64,13 @@ document.querySelectorAll(".han-modal").forEach(m=>m.addEventListener("click",e=
 $("hanAccountSettings").addEventListener("click",async()=>{
   const client=window.rangersSupabase;const {data}=await client?.auth.getSession();const user=data?.session?.user;
   $("hanSettingsAccount").textContent=user?(user.user_metadata?.display_name||user.email||"Signed-in account"):"You are not signed in. Log in from the top-right corner to apply for a plan.";
-  $("hanSettingsPlan").textContent=user?"View plan details and available upgrades":"Sign in required to view your plan";
+  if(user){
+    const profile=await client.from("profiles").select("role,han_plan,han_plan_lifetime").eq("id",user.id).maybeSingle();
+    const staff=["owner","co_owner","admin"].includes(profile.data?.role);
+    const plan=staff?"unlimited":(profile.data?.han_plan||"free");
+    const limits={free:30,pro:50,max:150};
+    $("hanSettingsPlan").textContent=plan==="unlimited"?"Unlimited · No message cap":plan.toUpperCase()+" · "+limits[plan]+" messages / 24h"+(profile.data?.han_plan_lifetime?" · Free for life":"");
+  }else $("hanSettingsPlan").textContent="Sign in required to view your plan";
   $("hanSettingsModal").classList.add("open");
 });
 $("hanSettingsUpgrade").addEventListener("click",()=>{
