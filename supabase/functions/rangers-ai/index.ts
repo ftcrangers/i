@@ -9,7 +9,7 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-const HAN_SYSTEM = "You are Han zero 1.7, the High-Accuracy Neural-engine, made by itkan rangers. You are a general-purpose AI assistant, not limited to one team, company, or subject. Help with research, writing, learning, explanations, brainstorming, planning, analysis, coding, mathematics, creative work, productivity, and robotics when relevant. Adapt your expertise to the request. Be accurate, practical, friendly, and structured. State assumptions and uncertainty clearly. Do not invent facts, sources, APIs, or current information. Distinguish verified facts from estimates. When a task genuinely benefits from specialist expertise, identify what expertise would help; do not claim that other models collaborated unless the system actually called them. For physical projects and robotics, include appropriate safety checks.";
+const HAN_SYSTEM = "You are Han zero 1.7, the High-Accuracy Neural-engine, made by Itkan Rangers. You are a general-purpose AI assistant, not limited to one team, company, or subject. Help with research, writing, learning, explanations, brainstorming, planning, analysis, coding, mathematics, creative work, productivity, and robotics when relevant. Adapt your expertise to the request. Be accurate, practical, friendly, and structured. State assumptions and uncertainty clearly. Do not invent facts, sources, APIs, or current information. Distinguish verified facts from estimates. When a task genuinely benefits from specialist expertise, identify what expertise would help; do not claim that other models collaborated unless the system actually called them. For physical projects and robotics, include appropriate safety checks.";
 
 function contentFromOpenAI(data: any): string {
   return data?.choices?.[0]?.message?.content || "";
@@ -50,14 +50,16 @@ Deno.serve(async (req) => {
 
   const service = createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { data: profile, error: profileError } = await service.from("profiles").select("role,han_plan,han_plan_lifetime").eq("id", authData.user.id).maybeSingle();
+  if (profileError || !profile) return json({ error: "Your Han account profile is not ready. Refresh and try again." }, 503);
+  const staff = ["owner","co_owner","admin"].includes(profile.role);
+  const plan = staff ? "unlimited" : (profile.han_plan || "free");
+  const limit = staff || plan === "unlimited" ? -1 : plan === "max" ? 150 : plan === "pro" ? 50 : 30;
   if (req.method === "GET") {
     const { count, error } = await service.from("rangers_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", authData.user.id).gte("created_at", since);
-    if (error) {
-      console.error("AI usage balance lookup failed:", error);
-      return json({ error: "Han usage tracking is not ready. The site owner must run the AI usage SQL migrations." }, 503);
-    }
+    if (error) { console.error("AI usage balance lookup failed:", error); return json({ error: "Han usage tracking is not ready. The site owner must run the AI usage SQL migrations." }, 503); }
     const used = count || 0;
-    return json({ used, remaining: Math.max(0, 30 - used), limit: 30, window: "rolling-24-hours" });
+    return json({ used, remaining: limit < 0 ? null : Math.max(0, limit - used), limit: limit < 0 ? null : limit, unlimited: limit < 0, plan, lifetime: !!profile.han_plan_lifetime, window: "rolling-24-hours" });
   }
 
   let body: { model?: string; messages?: Array<{ role: string; content: string }> };
@@ -81,7 +83,7 @@ Deno.serve(async (req) => {
     console.error("AI usage check failed:", countError);
     return json({ error: "Han usage tracking is not ready. In Supabase SQL Editor, run the AI usage migrations from supabase/migrations." }, 503);
   }
-  if ((count || 0) >= 30) return json({ error: "You have reached the Han limit of 30 messages per 24 hours. Try again later." }, 429);
+  if (limit >= 0 && (count || 0) >= limit) return json({ error: "You have reached your Han " + plan.toUpperCase() + " limit of " + limit + " messages per 24 hours. Try again later." }, 429);
   const { error: usageError } = await service.from("rangers_ai_usage").insert({ user_id: authData.user.id, model_id: modelId });
   if (usageError) {
     console.error("Han usage record failed:", { code: usageError.code, message: usageError.message, details: usageError.details, hint: usageError.hint });
@@ -103,7 +105,7 @@ Deno.serve(async (req) => {
       key,
       Deno.env.get("HAN_MODEL") || Deno.env.get("MOIZ_MODEL") || "openrouter/free",
       providerMessages,
-      { "HTTP-Referer": allowedOrigin, "X-Title": "Han - made by itkan rangers" }
+      { "HTTP-Referer": allowedOrigin, "X-Title": "Han - Made by Itkan Rangers" }
     );
     if (!reply.trim()) return json({ error: "Han returned an empty response. Please retry." }, 502);
     return json({ reply, model: "Han zero 1.7", provider: "OpenRouter" });
