@@ -12,6 +12,48 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function active(){return MODELS.find(m=>m.id===state.model)||MODELS[0]}
 function showStatus(message){$("status").textContent=message;$("status").hidden=!message}
+const AI_ENDPOINT="https://hnhbavlgqbkxbvqdrlgh.supabase.co/functions/v1/rangers-ai";
+async function refreshCredits(){
+  const client=window.rangersSupabase;
+  if(!client){$("creditMeter").textContent="30 daily credits";return}
+  const {data,error}=await client.auth.getSession();
+  const session=data?.session;
+  if(error||!session){$("creditMeter").textContent="Sign in for 30 daily credits";return}
+  try{
+    const response=await fetch(AI_ENDPOINT,{method:"GET",headers:{"apikey":"sb_publishable_Lb2iv7AJ1bABxADToJ9g4Q_S6CczSYN","Authorization":"Bearer "+session.access_token}});
+    const usage=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(usage.error||"Usage unavailable");
+    $("creditMeter").textContent=usage.remaining+" / 30 daily credits";
+  }catch{$("creditMeter").textContent="30-message daily limit"}
+}
+async function syncAiAccount(){
+  const client=window.rangersSupabase;
+  const button=$("aiLogin");
+  if(!client){button.textContent="Loading account…";return}
+  const {data}=await client.auth.getSession();
+  const user=data?.session?.user;
+  if(user){
+    button.textContent=user.user_metadata?.display_name||user.email||"Rangers account";
+    button.title="Signed in to your Rangers account";
+    button.classList.remove("primary");
+    $("accountArea").querySelector(".signout")?.remove();
+    const out=document.createElement("button");out.type="button";out.className="account-chip signout";out.textContent="Sign out";
+    out.addEventListener("click",async()=>{await client.auth.signOut();});
+    $("accountArea").append(out);
+  }else{
+    button.textContent="Log in to Rangers AI";button.title="Use your existing Rangers account";button.classList.add("primary");
+    $("accountArea").querySelector(".signout")?.remove();
+  }
+  await refreshCredits();
+}
+$("aiLogin").addEventListener("click",()=>{
+  const launch=document.getElementById("rangersCloudLaunch");
+  if(launch)launch.click();
+  else showStatus("Rangers account sign-in is still loading. Refresh the page and try again.");
+});
+window.addEventListener("rangers-auth-state",syncAiAccount);
+window.addEventListener("load",()=>setTimeout(syncAiAccount,0));
+
 function renderModelSelect(){
   $("modelSelect").innerHTML=MODELS.map(m=>'<option value="'+m.id+'" '+(m.id===state.model?'selected':'')+'>'+m.name+' · '+m.tag+'</option>').join("");
 }
@@ -87,17 +129,18 @@ async function sendMessage(text){
     if(!client)throw new Error("Rangers sign-in is still loading. Refresh and try again.");
     const {data,error}=await client.auth.getSession();
     if(error||!data.session)throw new Error("Sign in to your Rangers account before using Rangers AI. Select Log in in the top bar.");
-    const response=await fetch("https://hnhbavlgqbkxbvqdrlgh.supabase.co/functions/v1/rangers-ai",{
+    const response=await fetch(AI_ENDPOINT,{
       method:"POST",
       headers:{"Content-Type":"application/json","apikey":"sb_publishable_Lb2iv7AJ1bABxADToJ9g4Q_S6CczSYN","Authorization":"Bearer "+data.session.access_token},
       body:JSON.stringify({model:state.model,messages:state.messages.slice(-16)})
     });
     const result=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(result.error||"Rangers AI request failed ("+response.status+").");
+    await refreshCredits();
     state.messages.push({role:"assistant",content:result.reply||"The model returned an empty response."});
     typing.remove();persistCurrent();renderMessages();
   }catch(error){typing.remove();showStatus(error.message||"Could not contact Rangers AI.");persistCurrent();renderMessages()}
-  finally{state.busy=false;$("send").disabled=false;$("prompt").focus()}
+  finally{state.busy=false;$("send").disabled=false;$("prompt").focus();await refreshCredits()}
 }
 $("composer").addEventListener("submit",e=>{e.preventDefault();sendMessage($("prompt").value)});
 $("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("composer").requestSubmit()}});

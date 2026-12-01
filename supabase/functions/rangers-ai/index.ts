@@ -4,7 +4,7 @@ const allowedOrigin = "https://ftcrangers.github.io";
 const corsHeaders = {
   "Access-Control-Allow-Origin": allowedOrigin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS"
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -39,7 +39,7 @@ async function callOpenAICompatible(url: string, key: string, model: string, mes
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  if (req.method !== "POST" && req.method !== "GET") return json({ error: "Method not allowed" }, 405);
   const origin = req.headers.get("Origin");
   if (origin && origin !== allowedOrigin) return json({ error: "Rangers AI is only available from the Rangers website." }, 403);
 
@@ -53,6 +53,18 @@ Deno.serve(async (req) => {
   const authClient = createClient(url, anon, { global: { headers: { Authorization: "Bearer " + token } } });
   const { data: authData, error: authError } = await authClient.auth.getUser(token);
   if (authError || !authData.user) return json({ error: "Your session is invalid. Sign in again and retry." }, 401);
+
+  const service = createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  if (req.method === "GET") {
+    const { count, error } = await service.from("rangers_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", authData.user.id).gte("created_at", since);
+    if (error) {
+      console.error("AI usage balance lookup failed:", error);
+      return json({ error: "Could not load your Rangers AI credit balance." }, 503);
+    }
+    const used = count || 0;
+    return json({ used, remaining: Math.max(0, 30 - used), limit: 30, window: "rolling-24-hours" });
+  }
 
   let body: { model?: string; messages?: Array<{ role: string; content: string }> };
   try { body = await req.json(); } catch { return json({ error: "Invalid request body." }, 400); }
@@ -70,8 +82,6 @@ Deno.serve(async (req) => {
   const messages = body.messages as Array<{ role: "user" | "assistant"; content: string }>;
   if (messages[messages.length - 1]?.role !== "user") return json({ error: "The latest message must be from you." }, 400);
 
-  const service = createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const { count, error: countError } = await service.from("rangers_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", authData.user.id).gte("created_at", since);
   if (countError) {
     console.error("AI usage check failed:", countError);
