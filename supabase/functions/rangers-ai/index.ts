@@ -9,8 +9,7 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-const HAN_SYSTEM = "You are han zero, the unified High-Accuracy Neural-engine, made by itkan rangers. You are a general-purpose AI assistant, not limited to one team, company, or subject. Help with research, writing, learning, explanations, brainstorming, planning, analysis, coding, mathematics, creative work, productivity, and robotics when relevant. Adapt your expertise to the request. Be accurate, practical, friendly, and structured. State assumptions and uncertainty clearly. Do not invent facts, sources, APIs, or current information. Distinguish verified facts from estimates. When a task genuinely benefits from specialist expertise, identify what expertise would help; do not claim that other models collaborated unless the system actually called them. For physical projects and robotics, include appropriate safety checks.";
-
+const HAN_SYSTEM = "You are Han zero 1.7, the High-Accuracy Neural-engine, made by itkan rangers. You are a general-purpose AI assistant, not limited to one team, company, or subject. Help with research, writing, learning, explanations, brainstorming, planning, analysis, coding, mathematics, creative work, productivity, and robotics when relevant. Adapt your expertise to the request. Be accurate, practical, friendly, and structured. State assumptions and uncertainty clearly. Do not invent facts, sources, APIs, or current information. Distinguish verified facts from estimates. When a task genuinely benefits from specialist expertise, identify what expertise would help; do not claim that other models collaborated unless the system actually called them. For physical projects and robotics, include appropriate safety checks.";
 
 function contentFromOpenAI(data: any): string {
   return data?.choices?.[0]?.message?.content || "";
@@ -36,14 +35,14 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST" && req.method !== "GET") return json({ error: "Method not allowed" }, 405);
   const origin = req.headers.get("Origin");
-  if (origin && origin !== allowedOrigin) return json({ error: "Rangers AI is only available from the Rangers website." }, 403);
+  if (origin && origin !== allowedOrigin) return json({ error: "Han is only available from the Rangers website." }, 403);
 
-  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!token) return json({ error: "Sign in to your Rangers account to use Rangers AI." }, 401);
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "");
+  if (!token) return json({ error: "Sign in to your Rangers account to use Han." }, 401);
   const url = Deno.env.get("SUPABASE_URL");
   const anon = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !anon || !serviceRole) return json({ error: "Rangers AI authentication is not configured. Ask the site owner to check Supabase secrets." }, 503);
+  if (!url || !anon || !serviceRole) return json({ error: "Han authentication is not configured. Ask the site owner to check Supabase secrets." }, 503);
 
   const authClient = createClient(url, anon, { global: { headers: { Authorization: "Bearer " + token } } });
   const { data: authData, error: authError } = await authClient.auth.getUser(token);
@@ -55,7 +54,7 @@ Deno.serve(async (req) => {
     const { count, error } = await service.from("rangers_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", authData.user.id).gte("created_at", since);
     if (error) {
       console.error("AI usage balance lookup failed:", error);
-      return json({ error: "Could not load your Rangers AI credit balance." }, 503);
+      return json({ error: "Han usage tracking is not ready. The site owner must run the AI usage SQL migrations." }, 503);
     }
     const used = count || 0;
     return json({ used, remaining: Math.max(0, 30 - used), limit: 30, window: "rolling-24-hours" });
@@ -64,7 +63,7 @@ Deno.serve(async (req) => {
   let body: { model?: string; messages?: Array<{ role: string; content: string }> };
   try { body = await req.json(); } catch { return json({ error: "Invalid request body." }, 400); }
   const modelId = typeof body.model === "string" ? body.model : "";
-  if (modelId !== "zero") return json({ error: "han zero is the available model." }, 400);
+  if (modelId !== "zero") return json({ error: "Han zero 1.7 is the available model." }, 400);
 
   if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 16) return json({ error: "Send between 1 and 16 recent messages." }, 400);
   const validMessages = body.messages.every(m =>
@@ -80,30 +79,36 @@ Deno.serve(async (req) => {
   const { count, error: countError } = await service.from("rangers_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", authData.user.id).gte("created_at", since);
   if (countError) {
     console.error("AI usage check failed:", countError);
-    return json({ error: "Rangers AI usage tracking is not ready. The site owner must run the AI usage SQL migration." }, 503);
+    return json({ error: "Han usage tracking is not ready. In Supabase SQL Editor, run the AI usage migrations from supabase/migrations." }, 503);
   }
-  if ((count || 0) >= 30) return json({ error: "You have reached the Rangers AI limit of 30 messages per 24 hours. Try again later." }, 429);
+  if ((count || 0) >= 30) return json({ error: "You have reached the Han limit of 30 messages per 24 hours. Try again later." }, 429);
   const { error: usageError } = await service.from("rangers_ai_usage").insert({ user_id: authData.user.id, model_id: modelId });
   if (usageError) {
-    console.error("AI usage record failed:", usageError);
-    return json({ error: "Could not record AI usage. Please retry shortly." }, 503);
+    console.error("Han usage record failed:", { code: usageError.code, message: usageError.message, details: usageError.details, hint: usageError.hint });
+    if (usageError.code === "23514") {
+      return json({ error: "Han's database update is missing. Open Supabase → SQL Editor and run supabase/migrations/20261130080000_han_model_usage_ids.sql from the GitHub repository, then retry." }, 503);
+    }
+    if (usageError.code === "42P01" || usageError.code === "PGRST205") {
+      return json({ error: "Han's usage table is missing. Run the AI usage SQL migrations from supabase/migrations in the GitHub repository." }, 503);
+    }
+    return json({ error: "Han could not save usage to the database. Check the Supabase rangers_ai_usage table, its required columns, and service-role permissions." }, 503);
   }
 
   const providerMessages = [{ role: "system", content: HAN_SYSTEM }, ...messages];
   try {
     const key = Deno.env.get("OPENROUTER_API_KEY");
-    if (!key) return json({ error: "HAN is not configured yet. Add OPENROUTER_API_KEY to Supabase Function Secrets." }, 503);
+    if (!key) return json({ error: "Han is not configured yet. Add OPENROUTER_API_KEY to Supabase Function Secrets." }, 503);
     const reply = await callOpenAICompatible(
       "https://openrouter.ai/api/v1/chat/completions",
       key,
       Deno.env.get("HAN_MODEL") || Deno.env.get("MOIZ_MODEL") || "openrouter/free",
       providerMessages,
-      { "HTTP-Referer": allowedOrigin, "X-Title": "han - made by itkan rangers" }
+      { "HTTP-Referer": allowedOrigin, "X-Title": "Han - made by itkan rangers" }
     );
-    if (!reply.trim()) return json({ error: "HAN returned an empty response. Please retry." }, 502);
-    return json({ reply, model: "han zero", provider: "OpenRouter" });
+    if (!reply.trim()) return json({ error: "Han returned an empty response. Please retry." }, 502);
+    return json({ reply, model: "Han zero 1.7", provider: "OpenRouter" });
   } catch (error) {
-    console.error("Rangers AI request failed:", error);
-    return json({ error: error instanceof Error ? error.message : "han could not complete the request." }, 502);
+    console.error("Han request failed:", error);
+    return json({ error: error instanceof Error ? error.message : "Han could not complete the request." }, 502);
   }
 });
