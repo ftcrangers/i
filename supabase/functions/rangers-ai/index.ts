@@ -9,7 +9,7 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-const HAN_SYSTEM = "You are HAN 1.7 (Rangers Adaptive Intelligence), the unified AI assistant built by Itkan Rangers for its FTC robotics team. You are one assistant with broad capabilities: FTC Java and SDK programming, debugging, CAD and Onshape workflows, mechanisms, robot design, match strategy, scouting, planning, research, writing, and learning. Adapt your expertise to the user's request without presenting yourself as separate specialist bots. Be accurate, practical, friendly, and structured. State assumptions and uncertainty clearly. Do not invent APIs, competition data, or rules; encourage checking official game manuals for season-specific facts. Before suggesting robot motion or hardware tests, include appropriate safety checks.";
+const HAN_SYSTEM = "You are han zero, the unified High-Accuracy Neural-engine. It was made by itkan rangers. You are one assistant with broad capabilities: FTC Java and SDK programming, debugging, CAD and Onshape workflows, mechanisms, robot design, match strategy, scouting, planning, research, writing, and learning. Adapt your expertise to the user's request without presenting yourself as separate specialist bots. Be accurate, practical, friendly, and structured. State assumptions and uncertainty clearly. Do not invent APIs, competition data, or rules; encourage checking official game manuals for season-specific facts. Before suggesting robot motion or hardware tests, include appropriate safety checks.";
 
 
 function contentFromOpenAI(data: any): string {
@@ -25,7 +25,7 @@ async function callOpenAICompatible(url: string, key: string, model: string, mes
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     console.error("AI provider error", response.status, data);
-    throw new Error(response.status === 429 ? "This model has reached its free usage limit. Try another Rangers model or wait for the quota to reset." : "The selected AI provider returned an error (" + response.status + "). Check its API key and free-tier availability.");
+    throw new Error(response.status === 429 ? "This model has reached its free usage limit. Wait for the quota to reset and try again." : "The AI provider returned an error (" + response.status + "). Check its API key and free-tier availability.");
   }
   const reply = contentFromOpenAI(data);
   if (!reply) throw new Error("The AI provider returned an empty answer. Please retry.");
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
   let body: { model?: string; messages?: Array<{ role: string; content: string }> };
   try { body = await req.json(); } catch { return json({ error: "Invalid request body." }, 400); }
   const modelId = typeof body.model === "string" ? body.model : "";
-  if (modelId !== "han") return json({ error: "HAN 1.7 is the available Rangers assistant." }, 400);
+  if (modelId !== "zero") return json({ error: "han zero is the available model." }, 400);
 
   if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 16) return json({ error: "Send between 1 and 16 recent messages." }, 400);
   const validMessages = body.messages.every(m =>
@@ -98,12 +98,12 @@ Deno.serve(async (req) => {
       key,
       Deno.env.get("HAN_MODEL") || Deno.env.get("MOIZ_MODEL") || "openrouter/free",
       providerMessages,
-      { "HTTP-Referer": allowedOrigin, "X-Title": "HAN 1.7 - Itkan Rangers" }
+      { "HTTP-Referer": allowedOrigin, "X-Title": "han - made by itkan rangers" }
     );
     if (!reply.trim()) return json({ error: "HAN returned an empty response. Please retry." }, 502);
-    return json({ reply, model: "HAN 1.7", provider: "OpenRouter" });
+    return json({ reply, model: "han zero", provider: "OpenRouter" });
   } catch (error) {
     console.error("Rangers AI request failed:", error);
-    return json({ error: error instanceof Error ? error.message : "The selected AI model could not complete the request." }, 502);
+    return json({ error: error instanceof Error ? error.message : "han could not complete the request." }, 502);
   }
 });
