@@ -1,5 +1,5 @@
 const MODELS = [
-  {id:"zero",name:"han zero",initial:"h",tag:"unified model",provider:"OpenRouter",description:"high-accuracy neural-engine. a general-purpose assistant for research, writing, learning, planning, coding, creativity, robotics, and more.",placeholder:"message han zero...",suggestions:["help me research and compare two ideas","explain a difficult topic in simple terms","help me plan a project from start to finish","review this code and find potential bugs"]}
+  {id:"zero",name:"Han zero 1.7",initial:"H",provider:"OpenRouter",description:"High-Accuracy Neural-engine. A general-purpose assistant for research, writing, learning, planning, coding, creativity, robotics, and more.",placeholder:"Message Han...",suggestions:["Help me research and compare two ideas","Explain a difficult topic in simple terms","Help me plan a project from start to finish","Review this code and find potential bugs"]}
 ];
 const STORAGE_KEY="rangersAiHistory";
 const loadHistory=()=>{try{const value=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");return Array.isArray(value)?value:[]}catch{return[]}};
@@ -14,30 +14,30 @@ async function refreshCredits(){
   if(!client){$("creditMeter").textContent="30 messages / 24h";return}
   const {data,error}=await client.auth.getSession();
   const session=data?.session;
-  if(error||!session){$("creditMeter").textContent="sign in · 30 messages / 24h";return}
+  if(error||!session){$("creditMeter").textContent="Sign in · 30 messages / 24h";return}
   try{
     const response=await fetch(AI_ENDPOINT,{method:"GET",headers:{"apikey":"sb_publishable_Lb2iv7AJ1bABxADToJ9g4Q_S6CczSYN","Authorization":"Bearer "+session.access_token}});
     const usage=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(usage.error||"Usage unavailable");
     $("creditMeter").textContent=usage.remaining+" / 30 messages";
-  }catch{$("creditMeter").textContent="30 messages / 24h"}
+  }catch{$("creditMeter").textContent="Usage unavailable"}
 }
 async function syncAiAccount(){
   const client=window.rangersSupabase;
   const button=$("aiLogin");
-  if(!client){button.textContent="loading account…";return}
+  if(!client){button.textContent="Loading account…";return}
   const {data}=await client.auth.getSession();
   const user=data?.session?.user;
   if(user){
-    button.textContent=user.user_metadata?.display_name||user.email||"account";
+    button.textContent=user.user_metadata?.display_name||user.email||"Account";
     button.title="Signed in to your Rangers account";
     button.classList.remove("primary");
     $("accountArea").querySelector(".signout")?.remove();
-    const out=document.createElement("button");out.type="button";out.className="account-chip signout";out.textContent="sign out";
+    const out=document.createElement("button");out.type="button";out.className="account-chip signout";out.textContent="Sign out";
     out.addEventListener("click",async()=>{await client.auth.signOut();});
     $("accountArea").append(out);
   }else{
-    button.textContent="log in to han";button.title="Use your existing Rangers account";button.classList.add("primary");
+    button.textContent="Log in";button.title="Use your existing Rangers account";button.classList.add("primary");
     $("accountArea").querySelector(".signout")?.remove();
   }
   await refreshCredits();
@@ -51,18 +51,19 @@ window.addEventListener("rangers-auth-state",syncAiAccount);
 window.addEventListener("load",()=>setTimeout(syncAiAccount,0));
 
 function renderModelSelect(){
-  $("modelSelect").innerHTML=MODELS.map(m=>'<option value="'+m.id+'" '+(m.id===state.model?'selected':'')+'>'+m.name+' · '+m.tag+'</option>').join("");
+  $("modelSelect").innerHTML=MODELS.map(m=>'<option value="'+m.id+'" '+(m.id===state.model?'selected':'')+'>'+m.name+'</option>').join("");
+  $("modelSelect").title=active().name;
 }
-function switchModel(id){state.model=MODELS.some(m=>m.id===id)?id :"zero";const m=active();$("prompt").placeholder=m.placeholder;renderModelSelect();renderWelcome();renderMessages();if(state.activeChatId)persistCurrent()}
+function switchModel(id){state.model=MODELS.some(m=>m.id===id)?id:"zero";const m=active();$("prompt").placeholder=m.placeholder;renderModelSelect();renderWelcome();renderMessages();if(state.activeChatId)persistCurrent()}
 function renderWelcome(){
   const m=active();
-  $("welcome").innerHTML='<div class="welcome-mark">h</div><h1>what are we working on?</h1><p>'+esc(m.description)+'</p><div class="suggestions" id="suggestions">'+m.suggestions.map(s=>'<button class="suggestion" type="button">'+esc(s)+'</button>').join("")+'</div>';
+  $("welcome").innerHTML='<div class="welcome-mark">H</div><h1>What are we working on?</h1><p>'+esc(m.description)+'</p><div class="suggestions" id="suggestions">'+m.suggestions.map(s=>'<button class="suggestion" type="button">'+esc(s)+'</button>').join("")+'</div>';
   $("welcome").hidden=state.messages.length>0;
   $("welcome").querySelectorAll(".suggestion").forEach(b=>b.addEventListener("click",()=>{$("prompt").value=b.textContent;$("prompt").focus()}));
 }
 function formatText(text){
   let safe=esc(text);
-  safe=safe.replace(/```([\s\S]*?)```/g,(_,code)=>'<pre>'+code.trim()+'</pre>');
+  safe=safe.replace(/```([sS]*?)```/g,(_,code)=>'<pre>'+code.trim()+'</pre>');
   safe=safe.replace(/`([^`]+)`/g,'<code>$1</code>');
   return safe;
 }
@@ -72,7 +73,7 @@ function renderMessages(){
   $("welcome").hidden=state.messages.length>0;
   $("chatScroll").scrollTop=$("chatScroll").scrollHeight;
 }
-function makeTitle(messages){return (messages.find(m=>m.role==="user")?.content||"New chat").replace(/\s+/g," ").slice(0,58)}
+function makeTitle(messages){return (messages.find(m=>m.role==="user")?.content||"New chat").replace(/s+/g," ").slice(0,58)}
 function persistCurrent(){
   if(!state.messages.length)return;
   const item={id:state.activeChatId||("chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),title:makeTitle(state.messages),model:"zero",messages:state.messages.slice(),updatedAt:Date.now()};
@@ -98,12 +99,7 @@ function deleteChat(id){
   state.history=state.history.filter(item=>item.id!==id);
   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state.history))}catch{}
   if(state.activeChatId===id){
-    state.activeChatId=null;
-    state.messages=[];
-    state.busy=false;
-    showStatus("");
-    renderWelcome();
-    renderMessages();
+    state.activeChatId=null;state.messages=[];state.busy=false;showStatus("");renderWelcome();renderMessages();
   }
   renderHistory();
 }
@@ -122,20 +118,20 @@ async function sendMessage(text){
   const typing=document.createElement("div");typing.className="typing";typing.textContent=active().name+" is thinking…";$("messages").append(typing);$("chatScroll").scrollTop=$("chatScroll").scrollHeight;
   try{
     const client=window.rangersSupabase;
-    if(!client)throw new Error("sign-in is still loading. refresh and try again.");
+    if(!client)throw new Error("Sign-in is still loading. Refresh and try again.");
     const {data,error}=await client.auth.getSession();
-    if(error||!data.session)throw new Error("sign in before using han. select log in in the top bar.");
+    if(error||!data.session)throw new Error("Sign in before using Han. Select Log in in the top bar.");
     const response=await fetch(AI_ENDPOINT,{
       method:"POST",
       headers:{"Content-Type":"application/json","apikey":"sb_publishable_Lb2iv7AJ1bABxADToJ9g4Q_S6CczSYN","Authorization":"Bearer "+data.session.access_token},
       body:JSON.stringify({model:state.model,messages:state.messages.slice(-16)})
     });
     const result=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(result.error||"han request failed ("+response.status+").");
+    if(!response.ok)throw new Error(result.error||"Han request failed ("+response.status+").");
     await refreshCredits();
-    state.messages.push({role:"assistant",content:result.reply||"han returned an empty response."});
+    state.messages.push({role:"assistant",content:result.reply||"Han returned an empty response."});
     typing.remove();persistCurrent();renderMessages();
-  }catch(error){typing.remove();showStatus(error.message||"Could not contact Rangers AI.");persistCurrent();renderMessages()}
+  }catch(error){typing.remove();showStatus(error.message||"Could not contact Han.");persistCurrent();renderMessages()}
   finally{state.busy=false;$("send").disabled=false;$("prompt").focus();await refreshCredits()}
 }
 $("composer").addEventListener("submit",e=>{e.preventDefault();sendMessage($("prompt").value)});
