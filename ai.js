@@ -62,10 +62,12 @@ function renderWelcome(){
   $("welcome").querySelectorAll(".suggestion").forEach(b=>b.addEventListener("click",()=>{$("prompt").value=b.textContent;$("prompt").focus()}));
 }
 function formatText(text){
-  let safe=esc(text);
-  safe=safe.replace(/```([\s\S]*?)```/g,(_,code)=>'<pre>'+code.trim()+'</pre>');
-  safe=safe.replace(/`([^`]+)`/g,'<code>$1</code>');
-  return safe;
+  const source=String(text??"");
+  if(window.marked?.parse&&window.DOMPurify?.sanitize){
+    const rendered=window.marked.parse(source,{gfm:true,breaks:true});
+    return window.DOMPurify.sanitize(rendered,{USE_PROFILES:{html:true}});
+  }
+  return '<p>'+esc(source).replace(/\n/g,"<br>")+'</p>';
 }
 function renderMessages(){
   const box=$("messages");
