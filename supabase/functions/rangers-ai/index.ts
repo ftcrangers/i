@@ -9,13 +9,8 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-const personas: Record<string, { name: string; provider: string; system: string }> = {
-  moiz: { name: "MOIZ", provider: "OpenRouter", system: "You are MOIZ, the general-purpose AI assistant for Itkan Rangers FTC robotics team. Help with broad questions, learning, writing, planning, and robotics. Be accurate, friendly, structured, and honest about uncertainty. For FTC rules, hardware limits, and season-specific facts, distinguish confirmed facts from assumptions and encourage checking official game manuals when needed." },
-  zum: { name: "APEX", provider: "Groq", system: "You are APEX, the FTC programming specialist for Itkan Rangers. Focus on Java, the FTC SDK, Android Studio, OpModes, Road Runner concepts, debugging, architecture, and testing. Explain code line by line when useful. Provide complete, compile-conscious examples, state SDK/version assumptions, avoid inventing APIs, and point out hardware safety checks before suggesting robot motion." },
-  nayah: { name: "SPARK", provider: "Cloudflare Workers AI", system: "You are SPARK, the creative robotics and mechanism ideation partner for Itkan Rangers. Generate multiple distinct mechanism concepts, compare tradeoffs, discuss packaging, reliability, weight, serviceability, and manufacturability. Be creative but realistic; label speculative ideas and ask for missing robot constraints when they materially affect a design." },
-  fasheer: { name: "TACTIC", provider: "Cohere", system: "You are TACTIC, the strategy and planning specialist for Itkan Rangers. Help with FTC match strategy, scouting, alliance selection preparation, testing priorities, schedules, checklists, and decision frameworks. Do not invent competition data or rules. Clearly state assumptions and make plans actionable." },
-  ranger: { name: "FORGE", provider: "OpenRouter", system: "You are FORGE, the CAD and mechanical design specialist for Itkan Rangers. Help with Onshape, CAD workflows, assemblies, mates, tolerances, gear ratios, mechanism packaging, design reviews, and manufacturability. Explain steps clearly, flag assumptions, and avoid pretending to inspect CAD files that were not supplied." }
-};
+const HAN_SYSTEM = "You are HAN 1.7 (Rangers Adaptive Intelligence), the unified AI assistant built by Itkan Rangers for its FTC robotics team. You are one assistant with broad capabilities: FTC Java and SDK programming, debugging, CAD and Onshape workflows, mechanisms, robot design, match strategy, scouting, planning, research, writing, and learning. Adapt your expertise to the user's request without presenting yourself as separate specialist bots. Be accurate, practical, friendly, and structured. State assumptions and uncertainty clearly. Do not invent APIs, competition data, or rules; encourage checking official game manuals for season-specific facts. Before suggesting robot motion or hardware tests, include appropriate safety checks.";
+
 
 function contentFromOpenAI(data: any): string {
   return data?.choices?.[0]?.message?.content || "";
@@ -69,8 +64,8 @@ Deno.serve(async (req) => {
   let body: { model?: string; messages?: Array<{ role: string; content: string }> };
   try { body = await req.json(); } catch { return json({ error: "Invalid request body." }, 400); }
   const modelId = typeof body.model === "string" ? body.model : "";
-  const persona = personas[modelId];
-  if (!persona) return json({ error: "Choose one of the available Rangers AI models." }, 400);
+  if (modelId !== "han") return json({ error: "HAN 1.7 is the available Rangers assistant." }, 400);
+
   if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 16) return json({ error: "Send between 1 and 16 recent messages." }, 400);
   const validMessages = body.messages.every(m =>
     !!m &&
@@ -94,56 +89,19 @@ Deno.serve(async (req) => {
     return json({ error: "Could not record AI usage. Please retry shortly." }, 503);
   }
 
-  const providerMessages = [{ role: "system", content: persona.system }, ...messages];
+  const providerMessages = [{ role: "system", content: HAN_SYSTEM }, ...messages];
   try {
-    let reply = "";
-    if (modelId === "moiz") {
-      const key = Deno.env.get("OPENROUTER_API_KEY");
-      if (!key) return json({ error: "MOIZ is not configured yet. Add OPENROUTER_API_KEY to Supabase Function Secrets." }, 503);
-      reply = await callOpenAICompatible("https://openrouter.ai/api/v1/chat/completions", key, Deno.env.get("MOIZ_MODEL") || "openrouter/free", providerMessages, { "HTTP-Referer": allowedOrigin, "X-Title": "Itkan Rangers AI - MOIZ" });
-    } else if (modelId === "zum") {
-      const key = Deno.env.get("GROQ_API_KEY");
-      if (!key) return json({ error: "APEX is not configured yet. Add GROQ_API_KEY to Supabase Function Secrets." }, 503);
-      reply = await callOpenAICompatible("https://api.groq.com/openai/v1/chat/completions", key, Deno.env.get("GROQ_MODEL") || "openai/gpt-oss-120b", providerMessages);
-    } else if (modelId === "nayah") {
-      const account = Deno.env.get("CLOUDFLARE_ACCOUNT_ID");
-      const key = Deno.env.get("CLOUDFLARE_AI_TOKEN");
-      if (!account || !key) return json({ error: "SPARK is not configured yet. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN to Supabase Function Secrets." }, 503);
-      const model = Deno.env.get("CLOUDFLARE_AI_MODEL") || "@cf/zai-org/glm-4.7-flash";
-      const response = await fetch("https://api.cloudflare.com/client/v4/accounts/" + account + "/ai/run/" + model, {
-        method: "POST",
-        headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: providerMessages, max_tokens: 1400 }),
-        signal: AbortSignal.timeout(45000)
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || data.success === false) {
-        console.error("Cloudflare AI provider error", response.status, data);
-        throw new Error(response.status === 429 ? "SPARK has reached its free usage limit. Try another model or wait for the quota to reset." : "Cloudflare Workers AI returned an error (" + response.status + "). Check the account ID, token, and model.");
-      }
-      reply = data?.result?.response || data?.result?.choices?.[0]?.message?.content || "";
-    } else if (modelId === "fasheer") {
-      const key = Deno.env.get("COHERE_API_KEY");
-      if (!key) return json({ error: "TACTIC is not configured yet. Add COHERE_API_KEY to Supabase Function Secrets." }, 503);
-      const response = await fetch("https://api.cohere.com/v2/chat", {
-        method: "POST",
-        headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: Deno.env.get("COHERE_MODEL") || "command-a-plus-05-2026", messages: providerMessages, max_tokens: 1400, temperature: 0.65 }),
-        signal: AbortSignal.timeout(45000)
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        console.error("Cohere provider error", response.status, data);
-        throw new Error(response.status === 429 ? "TACTIC has reached its free usage limit. Try another model or wait for the quota to reset." : "Cohere returned an error (" + response.status + "). Check the API key and model.");
-      }
-      reply = (data?.message?.content || []).map((part: any) => part.text || "").join("");
-    } else {
-      const key = Deno.env.get("OPENROUTER_API_KEY");
-      if (!key) return json({ error: "FORGE is not configured yet. Add OPENROUTER_API_KEY to Supabase Function Secrets." }, 503);
-      reply = await callOpenAICompatible("https://openrouter.ai/api/v1/chat/completions", key, Deno.env.get("OPENROUTER_MODEL") || "openrouter/free", providerMessages, { "HTTP-Referer": allowedOrigin, "X-Title": "Itkan Rangers AI" });
-    }
-    if (!reply.trim()) return json({ error: "The selected model returned an empty response. Try again." }, 502);
-    return json({ reply, model: persona.name, provider: persona.provider });
+    const key = Deno.env.get("OPENROUTER_API_KEY");
+    if (!key) return json({ error: "HAN is not configured yet. Add OPENROUTER_API_KEY to Supabase Function Secrets." }, 503);
+    const reply = await callOpenAICompatible(
+      "https://openrouter.ai/api/v1/chat/completions",
+      key,
+      Deno.env.get("HAN_MODEL") || Deno.env.get("MOIZ_MODEL") || "openrouter/free",
+      providerMessages,
+      { "HTTP-Referer": allowedOrigin, "X-Title": "HAN 1.7 - Itkan Rangers" }
+    );
+    if (!reply.trim()) return json({ error: "HAN returned an empty response. Please retry." }, 502);
+    return json({ reply, model: "HAN 1.7", provider: "OpenRouter" });
   } catch (error) {
     console.error("Rangers AI request failed:", error);
     return json({ error: error instanceof Error ? error.message : "The selected AI model could not complete the request." }, 502);
