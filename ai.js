@@ -19,7 +19,9 @@ async function refreshCredits(){
     const response=await fetch(AI_ENDPOINT,{method:"GET",headers:{"apikey":"sb_publishable_Lb2iv7AJ1bABxADToJ9g4Q_S6CczSYN","Authorization":"Bearer "+session.access_token}});
     const usage=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(usage.error||"Usage unavailable");
-    $("creditMeter").textContent=usage.remaining+" / 30 messages";
+    $("creditMeter").textContent=usage.unlimited?"Unlimited":usage.remaining+" / "+usage.limit+" messages";
+    $("hanUpgrade").textContent=usage.plan==="free"?"Upgrade":"Plan: "+usage.plan.toUpperCase();
+    $("hanUpgrade").title=usage.lifetime?"Beta plan · free for life":"View Han plans";
   }catch{$("creditMeter").textContent="Usage unavailable"}
 }
 async function syncAiAccount(){
@@ -32,12 +34,16 @@ async function syncAiAccount(){
     button.textContent=user.user_metadata?.display_name||user.email||"Account";
     button.title="Signed in to your Rangers account";
     button.classList.remove("primary");
+    $("hanUpgrade").hidden=false;$("hanSupport").hidden=false;
+    const profile=await client.from("profiles").select("role,han_plan,han_plan_lifetime").eq("id",user.id).maybeSingle();
+    $("hanAdminLink").hidden=!["owner","co_owner","admin"].includes(profile.data?.role);
     $("accountArea").querySelector(".signout")?.remove();
     const out=document.createElement("button");out.type="button";out.className="account-chip signout";out.textContent="Sign out";
     out.addEventListener("click",async()=>{await client.auth.signOut();});
     $("accountArea").append(out);
   }else{
     button.textContent="Log in";button.title="Use your existing Rangers account";button.classList.add("primary");
+    $("hanUpgrade").hidden=true;$("hanSupport").hidden=true;$("hanAdminLink").hidden=true;
     $("accountArea").querySelector(".signout")?.remove();
   }
   await refreshCredits();
@@ -49,6 +55,51 @@ $("aiLogin").addEventListener("click",()=>{
 });
 window.addEventListener("rangers-auth-state",syncAiAccount);
 window.addEventListener("load",()=>setTimeout(syncAiAccount,0));
+
+
+// Han plan applications and private support conversation.
+const closeHanModals=()=>document.querySelectorAll(".han-modal").forEach(m=>m.classList.remove("open"));
+document.querySelectorAll("[data-close-han]").forEach(b=>b.addEventListener("click",closeHanModals));
+document.querySelectorAll(".han-modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("open")}));
+$("hanUpgrade").addEventListener("click",async()=>{
+  const client=window.rangersSupabase;const {data}=await client?.auth.getSession();
+  if(!data?.session){showStatus("Sign in to apply for a Han plan.");return}
+  $("hanPlanStatus").textContent="";
+  const pending=await client.from("han_plan_applications").select("id,requested_plan,status,submitted_at").eq("user_id",data.session.user.id).eq("status","pending").maybeSingle();
+  if(pending.data){$("hanPlanStatus").textContent="You already have a pending "+pending.data.requested_plan.toUpperCase()+" application."; $("hanPlanForm").hidden=true}
+  else $("hanPlanForm").hidden=false;
+  $("hanUpgradeModal").classList.add("open");
+});
+$("hanPlanForm").addEventListener("submit",async e=>{
+  e.preventDefault();const button=e.currentTarget.querySelector("button");button.disabled=true;
+  try{
+    const client=window.rangersSupabase;const {data}=await client.auth.getSession();
+    if(!data?.session)throw new Error("Please sign in again.");
+    const result=await client.rpc("han_submit_plan_application",{p_plan:$("hanPlanChoice").value,p_reason:$("hanPlanReason").value.trim()});
+    if(result.error)throw result.error;
+    $("hanPlanStatus").textContent="Application submitted! If accepted during beta, your plan is free for life.";
+    $("hanPlanForm").reset();$("hanPlanForm").hidden=true;
+  }catch(err){$("hanPlanStatus").textContent=err.message||"Could not submit application."}
+  finally{button.disabled=false}
+});
+async function loadHanSupport(){
+  const client=window.rangersSupabase;const {data}=await client.auth.getSession();if(!data?.session)return;
+  const result=await client.from("han_support_messages").select("id,body,is_staff,created_at").eq("user_id",data.session.user.id).order("created_at",{ascending:true}).limit(100);
+  if(result.error){$("hanSupportStatus").textContent="Support inbox unavailable. Run the Han plans and support migration.";return}
+  $("hanSupportLog").innerHTML=(result.data||[]).map(m=>'<div class="han-support-message '+(m.is_staff?"":"mine")+'">'+esc(m.body)+'<small>'+(m.is_staff?"Han team":"You")+' · '+new Date(m.created_at).toLocaleString()+'</small></div>').join("")||'<p class="han-modal-copy">No messages yet. Send a bug report or question to start the conversation.</p>';
+  $("hanSupportLog").scrollTop=$("hanSupportLog").scrollHeight;
+}
+$("hanSupport").addEventListener("click",async()=>{$("hanSupportStatus").textContent="";$("hanSupportModal").classList.add("open");await loadHanSupport()});
+$("hanSupportForm").addEventListener("submit",async e=>{
+  e.preventDefault();const button=e.currentTarget.querySelector("button");button.disabled=true;
+  try{
+    const client=window.rangersSupabase;const {data}=await client.auth.getSession();if(!data?.session)throw new Error("Please sign in again.");
+    const body=$("hanSupportText").value.trim();const result=await client.from("han_support_messages").insert({user_id:data.session.user.id,sender_id:data.session.user.id,body,is_staff:false});
+    if(result.error)throw result.error;
+    $("hanSupportText").value="";$("hanSupportStatus").textContent="Sent to the Han team.";await loadHanSupport();
+  }catch(err){$("hanSupportStatus").textContent=err.message||"Could not send message."}
+  finally{button.disabled=false}
+});
 
 function renderModelSelect(){
   $("modelSelect").innerHTML=MODELS.map(m=>'<option value="'+m.id+'" '+(m.id===state.model?'selected':'')+'>'+m.name+'</option>').join("");
