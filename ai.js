@@ -61,7 +61,7 @@ window.addEventListener("load",()=>setTimeout(syncAiAccount,0));
 const closeHanModals=()=>document.querySelectorAll(".han-modal").forEach(m=>m.classList.remove("open"));
 document.querySelectorAll("[data-close-han]").forEach(b=>b.addEventListener("click",closeHanModals));
 document.querySelectorAll(".han-modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("open")}));
-$("hanUpgrade").addEventListener("click",async()=>{
+$("hanAccountSettings").addEventListener("click",async()=>{\n  const client=window.rangersSupabase;const {data}=await client?.auth.getSession();const user=data?.session?.user;\n  $("hanSettingsAccount").textContent=user?(user.user_metadata?.display_name||user.email||"Signed-in account"):"You are not signed in. Log in from the top-right corner to apply for a plan.";\n  $("hanSettingsPlan").textContent=user?"View plan details and available upgrades":"Sign in required to view your plan";\n  $("hanSettingsModal").classList.add("open");\n});\n$("hanSettingsUpgrade").addEventListener("click",()=>{\n  $("hanSettingsModal").classList.remove("open");\n  if(!window.rangersSupabase){showStatus("Account services are still loading. Refresh and try again.");return}\n  $("hanUpgrade").click();\n});\n$("hanUpgrade").addEventListener("click",async()=>{
   const client=window.rangersSupabase;const {data}=await client?.auth.getSession();
   if(!data?.session){showStatus("Sign in to apply for a Han plan.");return}
   $("hanPlanStatus").textContent="";
