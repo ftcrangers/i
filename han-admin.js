@@ -14,7 +14,7 @@ async function boot(){
 async function load(){
  const [a,apps,msg,us,ud]=await Promise.all([db.rpc("han_admin_accounts"),db.from("han_plan_applications").select("*").order("submitted_at",{ascending:false}).limit(100),db.from("han_support_messages").select("*").order("created_at",{ascending:true}).limit(1000),db.rpc("han_admin_usage_summary"),db.rpc("han_admin_usage_daily",{p_days:30})]);
  if(a.error){note("Could not load accounts. Run the Han plans and support SQL migration. "+a.error.message,true);return}
- accounts=a.data||[];messages=msg.data||[];usageSummary=us.data?.[0]||null;usageDays=ud.data||[];
+ accounts=a.data||[];messages=msg.data||[];usageSummary=us.data?.[0]||null;usageDays=ud.data||[];if(us.error||ud.error)note("Usage charts need the Han guest credits and analytics SQL migration.",true);
  $("stats").innerHTML='<article class="stat"><small>ACCOUNTS</small><strong>'+accounts.length+'</strong></article><article class="stat"><small>PRO</small><strong>'+accounts.filter(x=>x.han_plan==="pro").length+'</strong></article><article class="stat"><small>MAX</small><strong>'+accounts.filter(x=>x.han_plan==="max").length+'</strong></article><article class="stat"><small>PENDING APPLICATIONS</small><strong>'+((apps.data||[]).filter(x=>x.status==="pending").length)+'</strong></article>';
  window.hanApps=apps.data||[];render();
 }
