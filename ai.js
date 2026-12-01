@@ -109,7 +109,7 @@ function deleteChat(id){
 }
 function openChat(id){
   const h=state.history.find(item=>item.id===id);if(!h)return;
-  state.activeChatId=h.id;state.model=h.model||"han";state.messages=Array.isArray(h.messages)?h.messages.slice():[];
+  state.activeChatId=h.id;state.model="han";state.messages=Array.isArray(h.messages)?h.messages.slice():[];
   $("prompt").placeholder=active().placeholder;renderModelSelect();renderWelcome();renderMessages();renderHistory();showStatus("");$("sidebar").classList.remove("open");
 }
 function newChat(){
@@ -131,9 +131,9 @@ async function sendMessage(text){
       body:JSON.stringify({model:state.model,messages:state.messages.slice(-16)})
     });
     const result=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(result.error||"Rangers HAN request failed ("+response.status+").");
+    if(!response.ok)throw new Error(result.error||"HAN request failed ("+response.status+").");
     await refreshCredits();
-    state.messages.push({role:"assistant",content:result.reply||"HAN returned an empty response."});
+    state.messages.push({role:"assistant",content:result.reply||"HAN 1.7 returned an empty response."});
     typing.remove();persistCurrent();renderMessages();
   }catch(error){typing.remove();showStatus(error.message||"Could not contact Rangers AI.");persistCurrent();renderMessages()}
   finally{state.busy=false;$("send").disabled=false;$("prompt").focus();await refreshCredits()}
