@@ -1,5 +1,5 @@
 const MODELS = [
-  {id:"zero",name:"han zero",initial:"h",tag:"unified model",provider:"OpenRouter",description:"high-accuracy neural-engine. one unified assistant with all current AI capabilities working together across FTC programming, CAD, mechanisms, strategy, research, planning, and team projects.",placeholder:"message han zero...",suggestions:["help me plan a reliable FTC autonomous routine","debug this FTC Java code and explain the fix","compare mechanism concepts for our robot","help us build a focused competition strategy"]}
+  {id:"zero",name:"han zero",initial:"h",tag:"unified model",provider:"OpenRouter",description:"high-accuracy neural-engine. a general-purpose assistant for research, writing, learning, planning, coding, creativity, robotics, and more.",placeholder:"message han zero...",suggestions:["help me research and compare two ideas","explain a difficult topic in simple terms","help me plan a project from start to finish","review this code and find potential bugs"]}
 ];
 const STORAGE_KEY="rangersAiHistory";
 const loadHistory=()=>{try{const value=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");return Array.isArray(value)?value:[]}catch{return[]}};
@@ -11,16 +11,16 @@ function showStatus(message){$("status").textContent=message;$("status").hidden=
 const AI_ENDPOINT="https://hnhbavlgqbkxbvqdrlgh.supabase.co/functions/v1/rangers-ai";
 async function refreshCredits(){
   const client=window.rangersSupabase;
-  if(!client){$("creditMeter").textContent="30 daily credits";return}
+  if(!client){$("creditMeter").textContent="30 messages / 24h";return}
   const {data,error}=await client.auth.getSession();
   const session=data?.session;
-  if(error||!session){$("creditMeter").textContent="sign in for 30 daily credits";return}
+  if(error||!session){$("creditMeter").textContent="sign in · 30 messages / 24h";return}
   try{
     const response=await fetch(AI_ENDPOINT,{method:"GET",headers:{"apikey":"sb_publishable_Lb2iv7AJ1bABxADToJ9g4Q_S6CczSYN","Authorization":"Bearer "+session.access_token}});
     const usage=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(usage.error||"Usage unavailable");
-    $("creditMeter").textContent=usage.remaining+" / 30 daily credits";
-  }catch{$("creditMeter").textContent="30-message daily limit"}
+    $("creditMeter").textContent=usage.remaining+" / 30 messages";
+  }catch{$("creditMeter").textContent="30 messages / 24h"}
 }
 async function syncAiAccount(){
   const client=window.rangersSupabase;
@@ -56,7 +56,7 @@ function renderModelSelect(){
 function switchModel(id){state.model=MODELS.some(m=>m.id===id)?id :"zero";const m=active();$("prompt").placeholder=m.placeholder;renderModelSelect();renderWelcome();renderMessages();if(state.activeChatId)persistCurrent()}
 function renderWelcome(){
   const m=active();
-  $("welcome").innerHTML='<div class="welcome-mark">R</div><h1>What are we working on?</h1><p>'+esc(m.description)+'</p><div class="suggestions" id="suggestions">'+m.suggestions.map(s=>'<button class="suggestion" type="button">'+esc(s)+'</button>').join("")+'</div>';
+  $("welcome").innerHTML='<div class="welcome-mark">h</div><h1>what are we working on?</h1><p>'+esc(m.description)+'</p><div class="suggestions" id="suggestions">'+m.suggestions.map(s=>'<button class="suggestion" type="button">'+esc(s)+'</button>').join("")+'</div>';
   $("welcome").hidden=state.messages.length>0;
   $("welcome").querySelectorAll(".suggestion").forEach(b=>b.addEventListener("click",()=>{$("prompt").value=b.textContent;$("prompt").focus()}));
 }
