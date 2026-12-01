@@ -63,7 +63,7 @@ function renderWelcome(){
 }
 function formatText(text){
   let safe=esc(text);
-  safe=safe.replace(/```([sS]*?)```/g,(_,code)=>'<pre>'+code.trim()+'</pre>');
+  safe=safe.replace(/```([\\s\\S]*?)```/g,(_,code)=>'<pre>'+code.trim()+'</pre>');
   safe=safe.replace(/`([^`]+)`/g,'<code>$1</code>');
   return safe;
 }
@@ -73,7 +73,7 @@ function renderMessages(){
   $("welcome").hidden=state.messages.length>0;
   $("chatScroll").scrollTop=$("chatScroll").scrollHeight;
 }
-function makeTitle(messages){return (messages.find(m=>m.role==="user")?.content||"New chat").replace(/s+/g," ").slice(0,58)}
+function makeTitle(messages){return (messages.find(m=>m.role==="user")?.content||"New chat").replace(/\\s+/g," ").slice(0,58)}
 function persistCurrent(){
   if(!state.messages.length)return;
   const item={id:state.activeChatId||("chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,7)),title:makeTitle(state.messages),model:"zero",messages:state.messages.slice(),updatedAt:Date.now()};
