@@ -47,11 +47,7 @@ async function syncAiAccount(){
   }
   await refreshCredits();
 }
-$("aiLogin").addEventListener("click",()=>{
-  const launch=document.getElementById("rangersCloudLaunch");
-  if(launch)launch.click();
-  else showStatus("Rangers account sign-in is still loading. Refresh the page and try again.");
-});
+$("aiLogin").addEventListener("click",()=>{window.location.href="https://chat-han.github.io/login.html";});
 window.addEventListener("rangers-auth-state",syncAiAccount);
 window.addEventListener("load",()=>setTimeout(syncAiAccount,0));
 
