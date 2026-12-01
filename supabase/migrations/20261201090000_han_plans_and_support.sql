@@ -50,3 +50,33 @@ begin
  return query select p.id,p.email,p.display_name,p.role,p.han_plan,p.han_plan_lifetime,p.created_at,(select count(*) from public.rangers_ai_usage u where u.user_id=p.id and u.created_at>=now()-interval '24 hours')::bigint,case when p.role in ('owner','co_owner','admin') or p.han_plan='unlimited' then -1 when p.han_plan='max' then 150 when p.han_plan='pro' then 50 else 30 end from public.profiles p order by p.created_at desc;
 end $$;
 grant execute on function public.han_submit_plan_application(text,text),public.han_review_plan_application(uuid,text),public.han_set_user_plan(uuid,text),public.han_admin_accounts() to authenticated;
+-- Keep plan fields server-managed; users cannot upgrade themselves through profile updates.
+create or replace function public.protect_profile_privileged_fields()
+returns trigger language plpgsql set search_path = public
+as $$
+begin
+  if auth.uid() is not null and auth.uid() = old.id then
+    new.role := old.role;
+    new.email := old.email;
+    new.han_plan := old.han_plan;
+    new.han_plan_lifetime := old.han_plan_lifetime;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+-- Staff always display and operate as Unlimited, regardless of stored plan.
+create or replace function public.han_admin_accounts()
+returns table(id uuid,email text,display_name text,role text,han_plan text,han_plan_lifetime boolean,created_at timestamptz,used_24h bigint,plan_limit integer)
+language plpgsql security definer set search_path=public as $$
+begin
+ if public.current_user_role() not in ('owner','co_owner','admin') then raise exception 'Not authorized'; end if;
+ return query
+ select p.id,p.email,p.display_name,p.role,
+   case when p.role in ('owner','co_owner','admin') then 'unlimited' else p.han_plan end,
+   p.han_plan_lifetime,p.created_at,
+   (select count(*) from public.rangers_ai_usage u where u.user_id=p.id and u.created_at>=now()-interval '24 hours')::bigint,
+   case when p.role in ('owner','co_owner','admin') or p.han_plan='unlimited' then -1 when p.han_plan='max' then 150 when p.han_plan='pro' then 50 else 30 end
+ from public.profiles p order by p.created_at desc;
+end $$;
