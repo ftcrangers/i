@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
       key,
       Deno.env.get("HAN_MODEL") || Deno.env.get("MOIZ_MODEL") || "openrouter/free",
       providerMessages,
-      { "HTTP-Referer": allowedOrigin, "X-Title": "Han - made by itkan rangers" }
+      { "HTTP-Referer": allowedOrigin, "X-Title": "Han - Made by Itkan Rangers" }
     );
     if (!reply.trim()) return json({ error: "Han returned an empty response. Please retry." }, 502);
     return json({ reply, model: "Han zero 1.7", provider: "OpenRouter" });
