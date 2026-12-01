@@ -66,11 +66,13 @@ $("hanAccountSettings").addEventListener("click",async()=>{
   $("hanSettingsAccount").textContent=user?(user.user_metadata?.display_name||user.email||"Signed-in account"):"You are not signed in. Log in from the top-right corner to apply for a plan.";
   $("hanSettingsPlan").textContent=user?"View plan details and available upgrades":"Sign in required to view your plan";
   $("hanSettingsModal").classList.add("open");
-});\n$("hanSettingsUpgrade").addEventListener("click",()=>{
+});
+$("hanSettingsUpgrade").addEventListener("click",()=>{
   $("hanSettingsModal").classList.remove("open");
   if(!window.rangersSupabase){showStatus("Account services are still loading. Refresh and try again.");return}
   $("hanUpgrade").click();
-});\n$("hanUpgrade").addEventListener("click",async()=>{
+});
+$("hanUpgrade").addEventListener("click",async()=>{
   const client=window.rangersSupabase;const {data}=await client?.auth.getSession();
   if(!data?.session){showStatus("Sign in to apply for a Han plan.");return}
   $("hanPlanStatus").textContent="";
