@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
   if (origin && origin !== allowedOrigin) return json({ error: "Han is only available from the Rangers website." }, 403);
 
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!token) return json({ error: "Sign in to your Rangers account to use Han." }, 401);
+  const isGuest = !token;
   const url = Deno.env.get("SUPABASE_URL");
   const anon = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
