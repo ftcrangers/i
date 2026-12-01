@@ -2,7 +2,7 @@ import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2
 const URL="https://hnhbavlgqbkxbvqdrlgh.supabase.co",KEY="sb_publishable_Lb2iv7AJ1bABxADToJ9g4Q_S6CczSYN";
 const db=createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let user=null,role="",accounts=[],tab="accounts",messages=[];
+let user=null,role="",accounts=[],tab="accounts",messages=[],usageSummary=null,usageDays=[];
 function note(s,error=false){$("notice").textContent=s;$("notice").className="notice"+(error?" danger":"")}
 async function boot(){
  const {data}=await db.auth.getSession();user=data.session?.user;
@@ -18,7 +18,11 @@ async function load(){
  $("stats").innerHTML='<article class="stat"><small>ACCOUNTS</small><strong>'+accounts.length+'</strong></article><article class="stat"><small>PRO</small><strong>'+accounts.filter(x=>x.han_plan==="pro").length+'</strong></article><article class="stat"><small>MAX</small><strong>'+accounts.filter(x=>x.han_plan==="max").length+'</strong></article><article class="stat"><small>PENDING APPLICATIONS</small><strong>'+((apps.data||[]).filter(x=>x.status==="pending").length)+'</strong></article>';
  window.hanApps=apps.data||[];render();
 }
-function render(){
+function renderUsagePanel(panel){
+ const s=usageSummary||{};
+ panel.innerHTML='<h2>Usage analytics</h2><p class="muted">Daily totals are based on successful recorded message requests. Guest limits reset at 00:00 UTC.</p><section class="stats usage-kpis"><article class="stat"><small>ACCOUNT MESSAGES TODAY</small><strong>'+Number(s.account_messages_today||0).toLocaleString()+'</strong></article><article class="stat"><small>GUEST CREDITS TODAY</small><strong>'+Number(s.guest_messages_today||0).toLocaleString()+' / 500</strong></article><article class="stat"><small>GUEST IPs TODAY</small><strong>'+Number(s.guest_unique_ips_today||0).toLocaleString()+'</strong></article><article class="stat"><small>ALL-TIME MESSAGES</small><strong>'+Number((s.account_lifetime_messages||0)+(s.guest_lifetime_messages||0)).toLocaleString()+'</strong></article></section><div class="usage-legend"><span><i class="account-key"></i> Accounts</span><span><i class="guest-key"></i> Guests</span></div><div class="admin-usage-chart">'+usageDays.map(d=>{const a=Number(d.account_messages||0),g=Number(d.guest_messages||0),max=Math.max(1,...usageDays.map(x=>Number(x.account_messages||0)+Number(x.guest_messages||0)));return '<div class="admin-usage-col" title="'+d.day+': '+a+' account, '+g+' guest"><div class="admin-usage-stack"><i class="admin-account-bar" style="height:'+(a/max*100)+'%"></i><i class="admin-guest-bar" style="height:'+(g/max*100)+'%"></i></div><small>'+String(d.day).slice(8)+'</small></div>'}).join('')+'</div><p class="muted">Account lifetime messages: '+Number(s.account_lifetime_messages||0).toLocaleString()+' · Guest lifetime credits: '+Number(s.guest_lifetime_messages||0).toLocaleString()+' · Guest cap: '+Number(s.guest_pool_limit||500)+' shared / '+Number(s.guest_ip_limit||30)+' per IP daily.</p>';
+}
+\nfunction render(){
  document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
  const p=$("panel");
  if(tab==="accounts"){
@@ -26,7 +30,7 @@ function render(){
  const draw=()=>{const q=$("search").value.toLowerCase();$("accountList").innerHTML=accounts.filter(a=>(a.email+" "+a.display_name).toLowerCase().includes(q)).map(a=>'<article class="account"><div><strong>'+esc(a.display_name||"Account")+'</strong><small>'+esc(a.email)+' · '+esc(a.role)+'</small><div class="pill">'+(a.han_plan_lifetime?"Beta · free for life":a.han_plan==="free"?"Standard free":"Assigned plan")+' · '+(a.plan_limit<0?"Unlimited":a.used_24h+" / "+a.plan_limit+" used in 24h")+'</div></div><select class="input" data-plan="'+a.id+'">'+["free","pro","max","unlimited"].map(x=>'<option value="'+x+'" '+(a.han_plan===x?"selected":"")+' '+(x==="unlimited"&&!["owner","co_owner"].includes(role)?"disabled":"")+'>'+x.toUpperCase()+'</option>').join("")+'</select><button class="btn" data-save="'+a.id+'">Save plan</button></article>').join("")||'<p class="muted">No matching accounts.</p>';};
  draw();$("search").addEventListener("input",draw);
  p.querySelectorAll("[data-save]").forEach(b=>b.addEventListener("click",async()=>{const plan=p.querySelector('[data-plan="'+b.dataset.save+'"]').value;b.disabled=true;const r=await db.rpc("han_set_user_plan",{p_user_id:b.dataset.save,p_plan:plan});b.disabled=false;if(r.error)note(r.error.message,true);else{note("Plan updated.");await load();}}));
- }else if(tab==="applications"){
+ }else if(tab==="usage"){\n renderUsagePanel(p);\n }else if(tab==="applications"){
  p.innerHTML='<h2>Plan applications</h2><p class="muted">Approving a beta application grants the selected plan free for life.</p>'+((window.hanApps||[]).map(a=>{const acct=accounts.find(x=>x.id===a.user_id);return '<article class="application"><strong>'+esc(acct?.display_name||acct?.email||"Account")+' · '+esc(a.requested_plan.toUpperCase())+'</strong><small class="muted"> '+esc(acct?.email||"")+' · '+new Date(a.submitted_at).toLocaleString()+' · '+esc(a.status)+'</small><p>'+esc(a.reason)+'</p>'+(a.status==="pending"?'<button class="btn" data-review="approve" data-id="'+a.id+'">Approve · free for life</button> <button class="btn danger" data-review="reject" data-id="'+a.id+'">Reject</button>':'<small class="muted">Reviewed '+(a.reviewed_at?new Date(a.reviewed_at).toLocaleString():"")+'</small>')+'</article>'}).join("")||'<p class="muted">No applications yet.</p>');
  p.querySelectorAll("[data-review]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;const r=await db.rpc("han_review_plan_application",{p_application_id:b.dataset.id,p_decision:b.dataset.review});if(r.error)note(r.error.message,true);else{note("Application "+b.dataset.review+"ed.");await load();}}));
  }else{
